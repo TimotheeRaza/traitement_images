@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import cv2
+import numpy as np
 
 
 ZONES = {
@@ -124,3 +127,118 @@ def appliquer_filtre(frame, img, zone, x, y, w, h):
         wf = w
         hf = int(wf * ratio)
         overlay_image(frame, img, x, y, wf, hf)
+
+
+# ---------------------------------------------------------------------------
+# Partie B : fonctions appelées par main.py (menu) pour le traitement du visage
+# ---------------------------------------------------------------------------
+
+FILTRES_DIR = Path(__file__).resolve().parent / "filtres"
+
+# Cascades Haar utilisées pour trouver les éléments du visage
+# (cherchées DANS la zone de chaque visage détecté)
+eye_cascade = cv2.CascadeClassifier(
+    cv2.data.haarcascades + "haarcascade_eye.xml")
+smile_cascade = cv2.CascadeClassifier(
+    cv2.data.haarcascades + "haarcascade_smile.xml")
+
+# Matrice de transformation pour le filtre sépia (ordre B,G,R)
+SEPIA = np.array([
+    [0.272, 0.534, 0.131],
+    [0.349, 0.686, 0.168],
+    [0.393, 0.769, 0.189],
+], dtype=np.float32)
+
+# Masques entiers du visage pour l'incrustation (touche 2)
+MASQUES_VISAGE = ["masque_chien.png", "visage_chat.png",
+                  "lapin_oreilles_nez.png"]
+_MASQUE_CACHE = {}
+
+
+def charger_image(nom):
+    """Charge un PNG (avec canal alpha) depuis filtres/, avec cache."""
+    if nom not in _MASQUE_CACHE:
+        chemin = FILTRES_DIR / nom
+        _MASQUE_CACHE[nom] = cv2.imread(str(chemin), cv2.IMREAD_UNCHANGED)
+        if _MASQUE_CACHE[nom] is None:
+            print(f"[avertissement] image introuvable : {chemin}")
+    return _MASQUE_CACHE[nom]
+
+
+def apply_filter(frame):
+    """Touche 1 : filtre sépia + léger renforcement du contraste."""
+
+    sepia = cv2.transform(frame, SEPIA)
+    # convertScaleAbs resature et applique contraste (+vive) et luminosité
+    return cv2.convertScaleAbs(sepia, alpha=1.1, beta=5)
+
+
+_idx_masque = 0  # compteur pour changer de masque toutes les ~30 frames
+
+
+def apply_face_overlay(frame, faces):
+    """Touche 2 : incruste un masque sur le visage, redimensionné à sa taille.
+    Le masque change toutes les 30 frames pour en montrer plusieurs."""
+
+    global _idx_masque
+    if len(faces) == 0:
+        return frame
+
+    img = charger_image(MASQUES_VISAGE[_idx_masque % len(MASQUES_VISAGE)])
+    if img is None:
+        return frame
+
+    for (x, y, w, h) in faces:
+        appliquer_filtre(frame, img, "visage", x, y, w, h)
+
+    _idx_masque += 1
+    return frame
+
+
+def apply_features_overlay(frame, faces):
+    """Touche 3 : incruste lunettes et moustache sur les yeux et la bouche.
+    Les cascades Haar eye et smile sont cherchées dans la zone du visage."""
+
+    if len(faces) == 0:
+        return frame
+
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    lunettes = charger_image("sunglasses.png")
+    moustache = charger_image("moustache_longue.png")
+
+    for (x, y, w, h) in faces:
+        rx, ry, rw, rh = x, y, w, h  # zone du visage courant
+
+        # --- Yeux : cascade cherchée dans la moitié haute du visage ---
+        roi_yeux = gray[ry:ry + rh // 2, rx:rx + rw]
+        yeux = eye_cascade.detectMultiScale(
+            roi_yeux, 1.1, 5, minSize=(max(rw // 12, 4), max(rw // 12, 4)))
+        if lunettes is not None and len(yeux) >= 2:
+            gauche = min(yeux, key=lambda e: e[0])
+            droite = max(yeux, key=lambda e: e[0])
+            # centre entre les deux yeux, dans les coordonnées du frame
+            gx = rx + gauche[0]
+            dx = rx + droite[0] + droite[2]
+            cy = ry + (gauche[1] + gauche[3] // 2)
+            centre = (gx + dx) // 2
+            w_lunettes = int((dx - gx) * 1.8)
+            h_lunettes = int(w_lunettes * lunettes.shape[0] / lunettes.shape[1])
+            overlay_image(frame, lunettes,
+                          centre - w_lunettes // 2, cy - h_lunettes // 2,
+                          w_lunettes, h_lunettes)
+
+        # --- Bouche : cascade smile cherchée dans la moitié basse ---
+        roi_bouche = gray[ry + rh // 2:ry + rh, rx:rx + rw]
+        sourires = smile_cascade.detectMultiScale(
+            roi_bouche, 1.7, 15, minSize=(max(rw // 10, 4), max(rh // 20, 4)))
+        if moustache is not None and len(sourires) > 0:
+            sx, sy, sw, sh = sourires[0]
+            cx = rx + sx + sw // 2
+            cy2 = ry + rh // 2 + sy + int(sh * 0.3)
+            w_mou = int(sw * 2.2)
+            h_mou = int(w_mou * moustache.shape[0] / moustache.shape[1])
+            overlay_image(frame, moustache,
+                          cx - w_mou // 2, cy2 - h_mou // 2,
+                          w_mou, h_mou)
+
+    return frame
