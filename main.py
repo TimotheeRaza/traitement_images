@@ -19,6 +19,7 @@ def main():
             print("Erreur : impossible de lire l'image de la webcam.")
             break
 
+        frame = cv2.flip(frame, 1)  # image en miroir
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
         faces = face_cascade.detectMultiScale(
@@ -31,7 +32,7 @@ def main():
         for (x, y, w, h) in faces:
             cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
 
-        cv2.imshow("Webcam - Detection de visage", frame)
+        cv2.imshow("Masques", frame)
 
         key = cv2.waitKey(1) & 0xFF
         if key == ord("q") or key == 27:
