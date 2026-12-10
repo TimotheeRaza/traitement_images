@@ -1,11 +1,20 @@
+import os
 import cv2
+from face_effects import ZONES, appliquer_filtre
 
 
 def main():
     face_cascade = cv2.CascadeClassifier(
         cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
     )
-    sunglasses = cv2.imread('filtres/sunglasses.png', cv2.IMREAD_UNCHANGED)
+
+    dossier = "filtres"
+    fichiers = sorted(f for f in os.listdir(dossier) if f.endswith(".png"))
+    if not fichiers:
+        return
+
+    filtres = [cv2.imread(os.path.join(dossier, f), cv2.IMREAD_UNCHANGED) for f in fichiers]
+    idx = 0
 
     cap = cv2.VideoCapture(0)
     if not cap.isOpened():
@@ -17,34 +26,35 @@ def main():
             break
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        faces = face_cascade.detectMultiScale(gray, 1.1, 5, minSize=(60, 60))
 
-        faces = face_cascade.detectMultiScale(
-            gray,
-            scaleFactor=1.1,
-            minNeighbors=5,
-            minSize=(60, 60),
-        )
+        nom = fichiers[idx]
+        filtre = filtres[idx]
+        zone = ZONES.get(nom, "visage")
 
         for (x, y, w, h) in faces:
-            cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
-            x_g = x + int(w * 0.075)
-            y_g = y + int(h * 0.28)
-            w_g = int(w * 0.8)
-            h_g = int(w_g * sunglasses.shape[0] / sunglasses.shape[1])
+            if filtre is not None:
+                appliquer_filtre(frame, filtre, zone, x, y, w, h)
 
-            resized = cv2.resize(sunglasses, (w_g, h_g))
+        cv2.putText(
+            frame,
+            f"[{idx + 1}/{len(fichiers)}] {nom} ({zone})",
+            (10, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (0, 255, 0),
+            2,
+        )
 
-            alpha = resized[:, :, 3] / 255.0
-            for c in range(3):
-                        frame[y_g:y_g + h_g, x_g:x_g + w_g, c] = (
-                            alpha * resized[:, :, c]
-                            + (1 - alpha) * frame[y_g:y_g + h_g, x_g:x_g + w_g, c]
-                        )
-            cv2.imshow("Detection de visage", frame)
+        cv2.imshow("Test des filtres", frame)
 
-            key = cv2.waitKey(1) & 0xFF
-            if key == ord("q") or key == 27:
-                        break
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("q") or key == 27:
+            break
+        elif key == ord(" ") or key == ord("n"):
+            idx = (idx + 1) % len(fichiers)
+        elif key == ord("p"):
+            idx = (idx - 1) % len(fichiers)
 
     cap.release()
     cv2.destroyAllWindows()
