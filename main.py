@@ -1,43 +1,39 @@
 import cv2
+from menu import Menu
+from background_effects import BackgroundEffect
+import face_effects as fe
+
+face_cascade = cv2.CascadeClassifier(
+    cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
 
 
 def main():
-    face_cascade = cv2.CascadeClassifier(
-        cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-    )
-
     cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        print("Erreur : impossible d'ouvrir la webcam.")
-        return
-
-    print("Appuyez sur 'q' ou 'Échap' pour quitter.")
-
+    menu = Menu()
+    bg = BackgroundEffect()
     while True:
-        ret, frame = cap.read()
-        if not ret:
-            print("Erreur : impossible de lire l'image de la webcam.")
+        ok, frame = cap.read()
+        if not ok:
             break
-
-        frame = cv2.flip(frame, 1)  # image en miroir
+        frame = cv2.flip(frame, 1)
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        faces = face_cascade.detectMultiScale(gray, 1.3, 5)
 
-        faces = face_cascade.detectMultiScale(
-            gray,
-            scaleFactor=1.1,
-            minNeighbors=5,
-            minSize=(60, 60),
-        )
+        if menu.is_on("1"):
+            frame = fe.apply_filter(frame)
+        if menu.is_on("2"):
+            frame = fe.apply_face_overlay(frame, faces)
+        if menu.is_on("3"):
+            frame = fe.apply_features_overlay(frame, faces)
+        if menu.is_on("4"):
+            frame = bg.apply(frame, faces)
 
-        for (x, y, w, h) in faces:
-            cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
-
+        frame = menu.draw(frame)
         cv2.imshow("Masques", frame)
-
         key = cv2.waitKey(1) & 0xFF
-        if key == ord("q") or key == 27:
+        if key == ord("q"):
             break
-
+        menu.handle_key(key)
     cap.release()
     cv2.destroyAllWindows()
 
