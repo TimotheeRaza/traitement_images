@@ -25,6 +25,7 @@ def main():
         if not ret:
             break
 
+        frame = cv2.flip(frame, 1)  # image en miroir
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         faces = face_cascade.detectMultiScale(gray, 1.1, 5, minSize=(60, 60))
 
@@ -55,6 +56,12 @@ def main():
             idx = (idx + 1) % len(fichiers)
         elif key == ord("p"):
             idx = (idx - 1) % len(fichiers)
+
+        cv2.imshow("Masques", frame)
+
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("q") or key == 27:
+            break
 
     cap.release()
     cv2.destroyAllWindows()
