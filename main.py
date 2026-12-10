@@ -16,6 +16,7 @@ def main():
         if not ret:
             break
 
+        frame = cv2.flip(frame, 1)  # image en miroir
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
         faces = face_cascade.detectMultiScale(
@@ -45,6 +46,12 @@ def main():
             key = cv2.waitKey(1) & 0xFF
             if key == ord("q") or key == 27:
                         break
+
+        cv2.imshow("Masques", frame)
+
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("q") or key == 27:
+            break
 
     cap.release()
     cv2.destroyAllWindows()
