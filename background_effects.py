@@ -79,9 +79,10 @@ class BackgroundEffect:
             self.crossers.append([w, random.randint(0, h - 60),
                                   random.randint(4, 9)])
 
-    def apply(self, frame, faces):
+    def apply(self, frame, faces, gray=None):
         h, w = frame.shape[:2]
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        if gray is None:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         if self.detect_trigger(frame, gray, faces):
             self.active_frames -= 1
             self._spawn(w, h)
