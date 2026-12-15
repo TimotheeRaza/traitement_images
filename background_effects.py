@@ -27,7 +27,6 @@ class BackgroundEffect:
 
     def __init__(self, sprite_path="filtres/papillon.gif", n_flakes=120):
         self.sprites = self._load_sprites(sprite_path)
-        self.sprite_idx = 0
         self.flakes = []
         self.crossers = []
         self.n_flakes = n_flakes
@@ -46,12 +45,6 @@ class BackgroundEffect:
         except (OSError, IOError):
             pass
         return sprites
-
-    def _next_sprite(self):
-        """Frame suivante du GIF animé."""
-        sprite = self.sprites[self.sprite_idx]
-        self.sprite_idx = (self.sprite_idx + 1) % len(self.sprites)
-        return sprite
 
     def detect_trigger(self, frame, gray, faces):
         triggered = False
@@ -76,25 +69,49 @@ class BackgroundEffect:
             self.flakes.append([random.randint(0, w), random.randint(-h, 0),
                                 random.randint(2, 5), random.randint(2, 6)])
         if self.sprites and random.random() < 0.02:
+            # [x, y, vitesse, index de frame GIF propre au papillon]
             self.crossers.append([w, random.randint(0, h - 60),
-                                  random.randint(4, 9)])
+                                  random.randint(4, 9),
+                                  random.randint(0, len(self.sprites) - 1)])
 
-    def apply(self, frame, faces):
+    def apply(self, frame, faces, gray=None):
+        """Met à jour et dessine la neige et les papillons.
+
+        L'effet ne dure que tant que self.active_frames > 0 : quand il
+        s'arrête, la neige et les papillons disparaissent (listes vidées).
+        Le paramètre gray est optionnel (compatibilité avec main.py).
+        """
         h, w = frame.shape[:2]
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        if self.detect_trigger(frame, gray, faces):
+        if gray is None:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        self.detect_trigger(frame, gray, faces)
+
+        if self.active_frames > 0:
             self.active_frames -= 1
             self._spawn(w, h)
-        for f in self.flakes:
-            f[1] += f[3]
-            f[0] += random.randint(-1, 1)
-            if f[1] > h:
-                f[0], f[1] = random.randint(0, w), 0
-            cv2.circle(frame, (f[0], f[1]), f[2], (255, 255, 255), -1)
-        for c in self.crossers[:]:
-            c[0] -= c[2]
-            if c[0] < -80:
-                self.crossers.remove(c)
-            else:
-                overlay_png(frame, self._next_sprite(), c[0], c[1])
+
+            # --- Neige : mise à jour puis dessin ---
+            for f in self.flakes:
+                f[1] += f[3]
+                f[0] += random.randint(-1, 1)
+                if f[1] > h:
+                    f[0], f[1] = random.randint(0, w), 0
+                cv2.circle(frame, (f[0], f[1]), f[2], (255, 255, 255), -1)
+
+            # --- Papillons : seulement si le GIF a pu être chargé ---
+            if self.sprites:
+                for c in self.crossers[:]:
+                    c[0] -= c[2]
+                    if c[0] < -80:
+                        self.crossers.remove(c)
+                    else:
+                        # chaque papillon avance SA propre frame du GIF
+                        sprite = self.sprites[c[3]]
+                        c[3] = (c[3] + 1) % len(self.sprites)
+                        overlay_png(frame, sprite, c[0], c[1])
+        else:
+            # Effet terminé : la neige et les papillons disparaissent
+            self.flakes.clear()
+            self.crossers.clear()
+
         return frame
