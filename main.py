@@ -9,6 +9,8 @@ face_cascade = cv2.CascadeClassifier(
 
 def main():
     cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        return
     menu = Menu()
     bg = BackgroundEffect()
     while True:
@@ -24,9 +26,9 @@ def main():
         if menu.is_on("2"):
             frame = fe.apply_face_overlay(frame, faces)
         if menu.is_on("3"):
-            frame = fe.apply_features_overlay(frame, faces)
+            frame = fe.apply_features_overlay(frame, faces, gray)
         if menu.is_on("4"):
-            frame = bg.apply(frame, faces)
+            frame = bg.apply(frame, faces, gray)
 
         frame = menu.draw(frame)
         cv2.imshow("Masques", frame)

@@ -87,8 +87,6 @@ class BackgroundEffect:
         self.detect_trigger(frame, gray, faces)
 
         if self.active_frames > 0:
-            self.active_frames -= 1
-            self._spawn(w, h)
 
             # --- Neige : mise à jour puis dessin ---
             for f in self.flakes:

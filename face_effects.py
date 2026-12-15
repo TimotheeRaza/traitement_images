@@ -184,7 +184,7 @@ def apply_face_overlay(frame, faces):
     if len(faces) == 0:
         return frame
 
-    img = charger_image(MASQUES_VISAGE[_idx_masque % len(MASQUES_VISAGE)])
+    img = charger_image(MASQUES_VISAGE[(_idx_masque // 30) % len(MASQUES_VISAGE)])
     if img is None:
         return frame
 
@@ -195,14 +195,15 @@ def apply_face_overlay(frame, faces):
     return frame
 
 
-def apply_features_overlay(frame, faces):
+def apply_features_overlay(frame, faces, gray=None):
     """Touche 3 : incruste lunettes et moustache sur les yeux et la bouche.
     Les cascades Haar eye et smile sont cherchées dans la zone du visage."""
 
     if len(faces) == 0:
         return frame
 
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    if gray is None:
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     lunettes = charger_image("sunglasses.png")
     moustache = charger_image("moustache_longue.png")
 
